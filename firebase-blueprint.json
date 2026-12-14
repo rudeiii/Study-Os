@@ -1,0 +1,329 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Permanent student academic profile, exam selection, routine, notification preferences, and one-time syllabus confirmation status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the student" },
+        "displayName": { "type": "string", "description": "Student display name" },
+        "examCategory": { "type": "string", "enum": ["NEET_UG", "JEE_MAIN", "JEE_ADVANCED", "CLASS_10_BOARD", "CLASS_12_BOARD"] },
+        "board": { "type": "string", "description": "Academic board such as CBSE, ICSE, or State Board" },
+        "stream": { "type": "string", "description": "Stream for Class 12 such as Science, Commerce, Arts / Humanities" },
+        "academicYear": { "type": "string", "description": "Target academic year" },
+        "examDateMillis": { "type": "number", "description": "Target exam date epoch milliseconds" },
+        "syllabusConfirmed": { "type": "boolean", "description": "True permanently after initial full-year syllabus confirmation" },
+        "sleepBedtimeHour": { "type": "number" },
+        "sleepBedtimeMinute": { "type": "number" },
+        "sleepWakeHour": { "type": "number" },
+        "sleepWakeMinute": { "type": "number" },
+        "preferredStudyStartHour": { "type": "number" },
+        "fixedCommitmentsSummary": { "type": "string" },
+        "defaultWeeklyHours": { "type": "number" },
+        "currentStreakDays": { "type": "number" },
+        "lastStudyDateKey": { "type": "string" },
+        "quietHoursEnabled": { "type": "boolean" },
+        "reminderAdvanceMinutes": { "type": "number" },
+        "reminderSoundEnabled": { "type": "boolean" },
+        "reminderVibrationEnabled": { "type": "boolean" },
+        "notifAdvanceEnabled": { "type": "boolean" },
+        "notifSessionStartEnabled": { "type": "boolean" },
+        "notifMissedEnabled": { "type": "boolean" },
+        "notifRevisionEnabled": { "type": "boolean" },
+        "notifTestEnabled": { "type": "boolean" },
+        "notifDailySummaryEnabled": { "type": "boolean" },
+        "notifWeeklyPlanEnabled": { "type": "boolean" },
+        "notifWeeklyReportEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "examCategory", "academicYear", "syllabusConfirmed", "createdAt", "updatedAt"]
+    },
+    "SyllabusSubject": {
+      "title": "SyllabusSubject",
+      "description": "Permanent subject record extracted from the one-time full-year syllabus.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "examCategory": { "type": "string" },
+        "estimatedHours": { "type": "number" },
+        "weightageNote": { "type": "string" },
+        "orderIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "examCategory", "estimatedHours", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "SyllabusChapter": {
+      "title": "SyllabusChapter",
+      "description": "Permanent chapter record linked to a subject with dependencies, difficulty, and weightage.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "name": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["EASY", "MODERATE", "HARD"] },
+        "estimatedHours": { "type": "number" },
+        "weightageNote": { "type": "string" },
+        "dependencies": { "type": "array" },
+        "lectureUrl": { "type": "string" },
+        "orderIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subjectId", "subjectName", "name", "difficulty", "estimatedHours", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "SyllabusTopic": {
+      "title": "SyllabusTopic",
+      "description": "Permanent topic record containing subtopics, completion status, spaced-repetition schedule, and question practice metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "chapterId": { "type": "string" },
+        "chapterName": { "type": "string" },
+        "name": { "type": "string" },
+        "subtopics": { "type": "array" },
+        "status": { "type": "string", "enum": ["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "NEEDS_REVISION"] },
+        "estimatedMinutes": { "type": "number" },
+        "lectureRequired": { "type": "boolean" },
+        "lectureCompleted": { "type": "boolean" },
+        "lectureUrl": { "type": "string" },
+        "readingRequired": { "type": "boolean" },
+        "readingCompleted": { "type": "boolean" },
+        "notesCompleted": { "type": "boolean" },
+        "targetQuestions": { "type": "number" },
+        "attemptedQuestions": { "type": "number" },
+        "correctQuestions": { "type": "number" },
+        "incorrectQuestions": { "type": "number" },
+        "unattemptedQuestions": { "type": "number" },
+        "pyqsTarget": { "type": "number" },
+        "pyqsCompleted": { "type": "number" },
+        "basicAttempted": { "type": "number" },
+        "basicCorrect": { "type": "number" },
+        "moderateAttempted": { "type": "number" },
+        "moderateCorrect": { "type": "number" },
+        "advancedAttempted": { "type": "number" },
+        "advancedCorrect": { "type": "number" },
+        "revisionStage": { "type": "number" },
+        "nextRevisionDateKey": { "type": "string" },
+        "confidenceScore": { "type": "number" },
+        "orderIndex": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subjectId", "subjectName", "chapterId", "chapterName", "name", "status", "estimatedMinutes", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "RoadmapPhase": {
+      "title": "RoadmapPhase",
+      "description": "One of the 5 AI-generated full-year academic roadmap phases.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phaseNumber": { "type": "number" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "startDateKey": { "type": "string" },
+        "endDateKey": { "type": "string" },
+        "estimatedHours": { "type": "number" },
+        "focusSubjects": { "type": "array" },
+        "keyMilestones": { "type": "array" },
+        "strategySummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phaseNumber", "title", "estimatedHours", "createdAt", "updatedAt"]
+    },
+    "TimetableTask": {
+      "title": "TimetableTask",
+      "description": "Scheduled daily study activity generated by AI or edited by the student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "weekStartKey": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "chapterId": { "type": "string" },
+        "chapterName": { "type": "string" },
+        "topicId": { "type": "string" },
+        "topicName": { "type": "string" },
+        "activityType": { "type": "string", "enum": ["LECTURE", "TEXTBOOK_READING", "CONCEPT_LEARNING", "NOTES", "QUESTION_PRACTICE", "PYQS", "REVISION", "CHAPTER_TEST", "MOCK_TEST", "BREAK"] },
+        "estimatedMinutes": { "type": "number" },
+        "actualMinutes": { "type": "number" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "status": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "COMPLETED", "SKIPPED", "MISSED"] },
+        "details": { "type": "string" },
+        "targetQuestionCount": { "type": "number" },
+        "lectureLink": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "weekStartKey", "dateKey", "startTime", "endTime", "subjectName", "topicName", "activityType", "estimatedMinutes", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Recorded stopwatch or countdown timer study session with overlap-safe timestamps.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["STOPWATCH", "TIMER"] },
+        "dateKey": { "type": "string" },
+        "weekStartKey": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "chapterId": { "type": "string" },
+        "chapterName": { "type": "string" },
+        "topicId": { "type": "string" },
+        "topicName": { "type": "string" },
+        "linkedTaskId": { "type": "string" },
+        "startedAtEpochMs": { "type": "number" },
+        "endedAtEpochMs": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "lapSeconds": { "type": "array" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mode", "dateKey", "weekStartKey", "startedAtEpochMs", "endedAtEpochMs", "durationSeconds", "createdAt", "updatedAt"]
+    },
+    "AcademicTest": {
+      "title": "AcademicTest",
+      "description": "Scheduled or completed chapter/subject/weekly/mock test with original AI practice questions and permanent result analysis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "testType": { "type": "string", "enum": ["TOPIC_TEST", "CHAPTER_TEST", "SUBJECT_TEST", "WEEKLY_TEST", "MIXED_TEST", "FULL_MOCK"] },
+        "examCategory": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "chaptersIncluded": { "type": "array" },
+        "totalQuestions": { "type": "number" },
+        "maxMarks": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "positiveMarks": { "type": "number" },
+        "negativeMarks": { "type": "number" },
+        "scheduledDateKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["SCHEDULED", "IN_PROGRESS", "COMPLETED"] },
+        "marksObtained": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "incorrectCount": { "type": "number" },
+        "unattemptedCount": { "type": "number" },
+        "accuracyPercent": { "type": "number" },
+        "weakTopics": { "type": "array" },
+        "recommendedRevision": { "type": "string" },
+        "pyqReferenceNote": { "type": "string" },
+        "questions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "testType", "examCategory", "subjectName", "totalQuestions", "maxMarks", "durationMinutes", "scheduledDateKey", "status", "createdAt", "updatedAt"]
+    },
+    "WeeklyPlanAndReport": {
+      "title": "WeeklyPlanAndReport",
+      "description": "Weekly availability targets, planned vs actual metrics, and AI weekly review report.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "weekStartKey": { "type": "string" },
+        "plannedTotalHours": { "type": "number" },
+        "dailyPlannedHours": { "type": "object" },
+        "overflowExplanation": { "type": "string" },
+        "plannedChaptersCount": { "type": "number" },
+        "plannedTopicsCount": { "type": "number" },
+        "plannedLecturesCount": { "type": "number" },
+        "plannedReadingsCount": { "type": "number" },
+        "plannedQuestionsCount": { "type": "number" },
+        "plannedPyqsCount": { "type": "number" },
+        "plannedRevisionsCount": { "type": "number" },
+        "plannedTestsCount": { "type": "number" },
+        "actualHours": { "type": "number" },
+        "actualChaptersCount": { "type": "number" },
+        "actualTopicsCount": { "type": "number" },
+        "actualLecturesCount": { "type": "number" },
+        "actualReadingsCount": { "type": "number" },
+        "actualQuestionsCount": { "type": "number" },
+        "actualPyqsCount": { "type": "number" },
+        "actualRevisionsCount": { "type": "number" },
+        "actualTestsCount": { "type": "number" },
+        "aiReportGenerated": { "type": "boolean" },
+        "aiWentWell": { "type": "string" },
+        "aiIncomplete": { "type": "string" },
+        "aiAttentionSubjects": { "type": "string" },
+        "aiWeakChapters": { "type": "string" },
+        "aiLectureBalance": { "type": "string" },
+        "aiPracticeSufficiency": { "type": "string" },
+        "aiNextWeekAdjustments": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "weekStartKey", "plannedTotalHours", "createdAt", "updatedAt"]
+    },
+    "SleepLog": {
+      "title": "SleepLog",
+      "description": "Nightly sleep duration, nap, quality rating, waking mood, and dream notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "bedtime": { "type": "string" },
+        "wakeTime": { "type": "string" },
+        "durationMinutes": { "type": "number" },
+        "napMinutes": { "type": "number" },
+        "qualityRating": { "type": "number" },
+        "wakingMood": { "type": "string" },
+        "dreamOrRestNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "bedtime", "wakeTime", "durationMinutes", "qualityRating", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Root student academic profile and settings"
+    },
+    "/users/{userId}/syllabus_subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/SyllabusSubject" },
+      "description": "Permanent syllabus subjects"
+    },
+    "/users/{userId}/syllabus_chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/SyllabusChapter" },
+      "description": "Permanent syllabus chapters"
+    },
+    "/users/{userId}/syllabus_topics/{topicId}": {
+      "schema": { "$ref": "#/entities/SyllabusTopic" },
+      "description": "Permanent syllabus topics, spaced repetition, and practice counters"
+    },
+    "/users/{userId}/roadmap_phases/{phaseId}": {
+      "schema": { "$ref": "#/entities/RoadmapPhase" },
+      "description": "Full-year 5-phase AI academic roadmap"
+    },
+    "/users/{userId}/timetable_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TimetableTask" },
+      "description": "Daily chronological smart timetable tasks"
+    },
+    "/users/{userId}/study_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "Recorded stopwatch and countdown timer sessions"
+    },
+    "/users/{userId}/tests/{testId}": {
+      "schema": { "$ref": "#/entities/AcademicTest" },
+      "description": "Scheduled and completed academic tests and mock exams"
+    },
+    "/users/{userId}/weekly_plans/{weekId}": {
+      "schema": { "$ref": "#/entities/WeeklyPlanAndReport" },
+      "description": "Weekly availability, planned vs actual tracker, and AI weekly report"
+    },
+    "/users/{userId}/sleep_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SleepLog" },
+      "description": "Sleep duration, naps, quality rating, mood, and notes"
+    }
+  }
+}

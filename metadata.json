@@ -1,0 +1,6 @@
+{
+  "name": "Study OS",
+  "description": "AI-powered personal study planner, academic manager, and performance tracker for NEET UG, JEE Main & Advanced, and Class 10 & 12 Boards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

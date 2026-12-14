@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Study OS</string>
+    <string name="app_tagline">Your AI Personal Academic Manager</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_focus">Focus</string>
+    <string name="nav_syllabus">Syllabus</string>
+    <string name="nav_tests">Tests</string>
+    <string name="nav_insights">Insights</string>
+</resources>

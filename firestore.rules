@@ -1,0 +1,520 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] == null || data[key] is bool;
+    }
+
+    function isOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptionalStringList(data, key, maxItems) {
+      return !(key in data) || data[key] == null ||
+        (data[key] is list && data[key].size() <= maxItems && (data[key].size() == 0 || data[key][0] is string));
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidStudentProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.examCategory in ['NEET_UG', 'JEE_MAIN', 'JEE_ADVANCED', 'CLASS_10_BOARD', 'CLASS_12_BOARD'] &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 20 &&
+        data.syllabusConfirmed is bool &&
+        isOptionalString(data, 'board', 60) &&
+        isOptionalString(data, 'stream', 40) &&
+        isOptionalNumber(data, 'examDateMillis', 0, 9999999999999) &&
+        isOptionalNumber(data, 'sleepBedtimeHour', 0, 23) &&
+        isOptionalNumber(data, 'sleepBedtimeMinute', 0, 59) &&
+        isOptionalNumber(data, 'sleepWakeHour', 0, 23) &&
+        isOptionalNumber(data, 'sleepWakeMinute', 0, 59) &&
+        isOptionalNumber(data, 'preferredStudyStartHour', 0, 23) &&
+        isOptionalString(data, 'fixedCommitmentsSummary', 300) &&
+        isOptionalNumber(data, 'defaultWeeklyHours', 0, 140) &&
+        isOptionalNumber(data, 'currentStreakDays', 0, 5000) &&
+        isOptionalString(data, 'lastStudyDateKey', 16) &&
+        isOptionalBool(data, 'quietHoursEnabled') &&
+        isOptionalNumber(data, 'reminderAdvanceMinutes', 1, 60) &&
+        isOptionalBool(data, 'reminderSoundEnabled') &&
+        isOptionalBool(data, 'reminderVibrationEnabled') &&
+        isOptionalBool(data, 'notifAdvanceEnabled') &&
+        isOptionalBool(data, 'notifSessionStartEnabled') &&
+        isOptionalBool(data, 'notifMissedEnabled') &&
+        isOptionalBool(data, 'notifRevisionEnabled') &&
+        isOptionalBool(data, 'notifTestEnabled') &&
+        isOptionalBool(data, 'notifDailySummaryEnabled') &&
+        isOptionalBool(data, 'notifWeeklyPlanEnabled') &&
+        isOptionalBool(data, 'notifWeeklyReportEnabled') &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSyllabusSubject(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.examCategory is string && data.examCategory.size() >= 1 && data.examCategory.size() <= 40 &&
+        data.estimatedHours is number && data.estimatedHours >= 0 && data.estimatedHours <= 2000 &&
+        isOptionalString(data, 'weightageNote', 200) &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 200 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSyllabusChapter(data, userId) {
+      return data.userId == userId &&
+        data.subjectId is string && isValidId(data.subjectId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.difficulty in ['EASY', 'MODERATE', 'HARD'] &&
+        data.estimatedHours is number && data.estimatedHours >= 0 && data.estimatedHours <= 300 &&
+        isOptionalString(data, 'weightageNote', 160) &&
+        isOptionalStringList(data, 'dependencies', 20) &&
+        isOptionalString(data, 'lectureUrl', 400) &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 500 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSyllabusTopic(data, userId) {
+      return data.userId == userId &&
+        data.subjectId is string && isValidId(data.subjectId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        data.chapterId is string && isValidId(data.chapterId) &&
+        data.chapterName is string && data.chapterName.size() >= 1 && data.chapterName.size() <= 140 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        isOptionalStringList(data, 'subtopics', 40) &&
+        data.status in ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'NEEDS_REVISION'] &&
+        data.estimatedMinutes is number && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 10000 &&
+        isOptionalBool(data, 'lectureRequired') &&
+        isOptionalBool(data, 'lectureCompleted') &&
+        isOptionalString(data, 'lectureUrl', 400) &&
+        isOptionalBool(data, 'readingRequired') &&
+        isOptionalBool(data, 'readingCompleted') &&
+        isOptionalBool(data, 'notesCompleted') &&
+        isOptionalNumber(data, 'targetQuestions', 0, 5000) &&
+        isOptionalNumber(data, 'attemptedQuestions', 0, 50000) &&
+        isOptionalNumber(data, 'correctQuestions', 0, 50000) &&
+        isOptionalNumber(data, 'incorrectQuestions', 0, 50000) &&
+        isOptionalNumber(data, 'unattemptedQuestions', 0, 50000) &&
+        isOptionalNumber(data, 'pyqsTarget', 0, 2000) &&
+        isOptionalNumber(data, 'pyqsCompleted', 0, 20000) &&
+        isOptionalNumber(data, 'basicAttempted', 0, 10000) &&
+        isOptionalNumber(data, 'basicCorrect', 0, 10000) &&
+        isOptionalNumber(data, 'moderateAttempted', 0, 10000) &&
+        isOptionalNumber(data, 'moderateCorrect', 0, 10000) &&
+        isOptionalNumber(data, 'advancedAttempted', 0, 10000) &&
+        isOptionalNumber(data, 'advancedCorrect', 0, 10000) &&
+        isOptionalNumber(data, 'revisionStage', 0, 20) &&
+        isOptionalString(data, 'nextRevisionDateKey', 16) &&
+        isOptionalNumber(data, 'confidenceScore', 1, 5) &&
+        data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 1000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoadmapPhase(data, userId) {
+      return data.userId == userId &&
+        data.phaseNumber is number && data.phaseNumber >= 1 && data.phaseNumber <= 5 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        isOptionalString(data, 'description', 1500) &&
+        isOptionalString(data, 'startDateKey', 20) &&
+        isOptionalString(data, 'endDateKey', 20) &&
+        data.estimatedHours is number && data.estimatedHours >= 0 && data.estimatedHours <= 3000 &&
+        isOptionalStringList(data, 'focusSubjects', 20) &&
+        isOptionalStringList(data, 'keyMilestones', 20) &&
+        isOptionalString(data, 'strategySummary', 2000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTimetableTask(data, userId) {
+      return data.userId == userId &&
+        data.weekStartKey is string && data.weekStartKey.size() >= 4 && data.weekStartKey.size() <= 16 &&
+        data.dateKey is string && data.dateKey.size() >= 4 && data.dateKey.size() <= 16 &&
+        data.startTime is string && data.startTime.size() >= 3 && data.startTime.size() <= 10 &&
+        data.endTime is string && data.endTime.size() >= 3 && data.endTime.size() <= 10 &&
+        isOptionalString(data, 'subjectId', 128) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        isOptionalString(data, 'chapterId', 128) &&
+        isOptionalString(data, 'chapterName', 140) &&
+        isOptionalString(data, 'topicId', 128) &&
+        data.topicName is string && data.topicName.size() >= 1 && data.topicName.size() <= 160 &&
+        data.activityType in ['LECTURE', 'TEXTBOOK_READING', 'CONCEPT_LEARNING', 'NOTES', 'QUESTION_PRACTICE', 'PYQS', 'REVISION', 'CHAPTER_TEST', 'MOCK_TEST', 'BREAK'] &&
+        data.estimatedMinutes is number && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 600 &&
+        isOptionalNumber(data, 'actualMinutes', 0, 1440) &&
+        data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+        data.status in ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'MISSED'] &&
+        isOptionalString(data, 'details', 1200) &&
+        isOptionalNumber(data, 'targetQuestionCount', 0, 1000) &&
+        isOptionalString(data, 'lectureLink', 400) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStudySession(data, userId) {
+      return data.userId == userId &&
+        data.mode in ['STOPWATCH', 'TIMER'] &&
+        data.dateKey is string && data.dateKey.size() >= 4 && data.dateKey.size() <= 16 &&
+        data.weekStartKey is string && data.weekStartKey.size() >= 4 && data.weekStartKey.size() <= 16 &&
+        isOptionalString(data, 'subjectId', 128) &&
+        isOptionalString(data, 'subjectName', 100) &&
+        isOptionalString(data, 'chapterId', 128) &&
+        isOptionalString(data, 'chapterName', 140) &&
+        isOptionalString(data, 'topicId', 128) &&
+        isOptionalString(data, 'topicName', 160) &&
+        isOptionalString(data, 'linkedTaskId', 128) &&
+        data.startedAtEpochMs is number && data.startedAtEpochMs >= 0 &&
+        data.endedAtEpochMs is number && data.endedAtEpochMs >= data.startedAtEpochMs &&
+        data.durationSeconds is number && data.durationSeconds >= 1 && data.durationSeconds <= 86400 &&
+        (!('lapSeconds' in data) || data.lapSeconds == null || (data.lapSeconds is list && data.lapSeconds.size() <= 50 && (data.lapSeconds.size() == 0 || data.lapSeconds[0] is number))) &&
+        isOptionalString(data, 'notes', 500) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAcademicTest(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.testType in ['TOPIC_TEST', 'CHAPTER_TEST', 'SUBJECT_TEST', 'WEEKLY_TEST', 'MIXED_TEST', 'FULL_MOCK'] &&
+        data.examCategory is string && data.examCategory.size() >= 1 && data.examCategory.size() <= 40 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100 &&
+        isOptionalStringList(data, 'chaptersIncluded', 50) &&
+        data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 300 &&
+        data.maxMarks is number && data.maxMarks >= 1 && data.maxMarks <= 1500 &&
+        data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 360 &&
+        isOptionalNumber(data, 'positiveMarks', 0, 20) &&
+        isOptionalNumber(data, 'negativeMarks', 0, 10) &&
+        data.scheduledDateKey is string && data.scheduledDateKey.size() >= 4 && data.scheduledDateKey.size() <= 16 &&
+        data.status in ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'] &&
+        isOptionalNumber(data, 'marksObtained', -500, 1500) &&
+        isOptionalNumber(data, 'correctCount', 0, 300) &&
+        isOptionalNumber(data, 'incorrectCount', 0, 300) &&
+        isOptionalNumber(data, 'unattemptedCount', 0, 300) &&
+        isOptionalNumber(data, 'accuracyPercent', 0, 100) &&
+        isOptionalStringList(data, 'weakTopics', 30) &&
+        isOptionalString(data, 'recommendedRevision', 2000) &&
+        isOptionalString(data, 'pyqReferenceNote', 800) &&
+        (!('questions' in data) || data.questions == null || (data.questions is list && data.questions.size() <= 60)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWeeklyPlan(data, userId) {
+      return data.userId == userId &&
+        data.weekStartKey is string && data.weekStartKey.size() >= 4 && data.weekStartKey.size() <= 16 &&
+        data.plannedTotalHours is number && data.plannedTotalHours >= 0 && data.plannedTotalHours <= 168 &&
+        (!('dailyPlannedHours' in data) || data.dailyPlannedHours == null || data.dailyPlannedHours is map) &&
+        isOptionalString(data, 'overflowExplanation', 1500) &&
+        isOptionalNumber(data, 'plannedChaptersCount', 0, 200) &&
+        isOptionalNumber(data, 'plannedTopicsCount', 0, 500) &&
+        isOptionalNumber(data, 'plannedLecturesCount', 0, 200) &&
+        isOptionalNumber(data, 'plannedReadingsCount', 0, 200) &&
+        isOptionalNumber(data, 'plannedQuestionsCount', 0, 10000) &&
+        isOptionalNumber(data, 'plannedPyqsCount', 0, 5000) &&
+        isOptionalNumber(data, 'plannedRevisionsCount', 0, 200) &&
+        isOptionalNumber(data, 'plannedTestsCount', 0, 50) &&
+        isOptionalNumber(data, 'actualHours', 0, 168) &&
+        isOptionalNumber(data, 'actualChaptersCount', 0, 200) &&
+        isOptionalNumber(data, 'actualTopicsCount', 0, 500) &&
+        isOptionalNumber(data, 'actualLecturesCount', 0, 200) &&
+        isOptionalNumber(data, 'actualReadingsCount', 0, 200) &&
+        isOptionalNumber(data, 'actualQuestionsCount', 0, 50000) &&
+        isOptionalNumber(data, 'actualPyqsCount', 0, 20000) &&
+        isOptionalNumber(data, 'actualRevisionsCount', 0, 200) &&
+        isOptionalNumber(data, 'actualTestsCount', 0, 50) &&
+        isOptionalBool(data, 'aiReportGenerated') &&
+        isOptionalString(data, 'aiWentWell', 1500) &&
+        isOptionalString(data, 'aiIncomplete', 1500) &&
+        isOptionalString(data, 'aiAttentionSubjects', 1500) &&
+        isOptionalString(data, 'aiWeakChapters', 1500) &&
+        isOptionalString(data, 'aiLectureBalance', 1500) &&
+        isOptionalString(data, 'aiPracticeSufficiency', 1500) &&
+        isOptionalString(data, 'aiNextWeekAdjustments', 2000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSleepLog(data, userId) {
+      return data.userId == userId &&
+        data.dateKey is string && data.dateKey.size() >= 4 && data.dateKey.size() <= 16 &&
+        data.bedtime is string && data.bedtime.size() >= 3 && data.bedtime.size() <= 10 &&
+        data.wakeTime is string && data.wakeTime.size() >= 3 && data.wakeTime.size() <= 10 &&
+        data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 1440 &&
+        isOptionalNumber(data, 'napMinutes', 0, 480) &&
+        data.qualityRating is number && data.qualityRating >= 1 && data.qualityRating <= 5 &&
+        isOptionalString(data, 'wakingMood', 80) &&
+        isOptionalString(data, 'dreamOrRestNotes', 1000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'examCategory', 'academicYear', 'syllabusConfirmed', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'examCategory', 'board', 'stream', 'academicYear',
+          'examDateMillis', 'syllabusConfirmed', 'sleepBedtimeHour', 'sleepBedtimeMinute',
+          'sleepWakeHour', 'sleepWakeMinute', 'preferredStudyStartHour', 'fixedCommitmentsSummary',
+          'defaultWeeklyHours', 'currentStreakDays', 'lastStudyDateKey', 'quietHoursEnabled',
+          'reminderAdvanceMinutes', 'reminderSoundEnabled', 'reminderVibrationEnabled',
+          'notifAdvanceEnabled', 'notifSessionStartEnabled', 'notifMissedEnabled',
+          'notifRevisionEnabled', 'notifTestEnabled', 'notifDailySummaryEnabled',
+          'notifWeeklyPlanEnabled', 'notifWeeklyReportEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidStudentProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidStudentProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'examCategory', 'board', 'stream', 'academicYear',
+          'examDateMillis', 'syllabusConfirmed', 'sleepBedtimeHour', 'sleepBedtimeMinute',
+          'sleepWakeHour', 'sleepWakeMinute', 'preferredStudyStartHour', 'fixedCommitmentsSummary',
+          'defaultWeeklyHours', 'currentStreakDays', 'lastStudyDateKey', 'quietHoursEnabled',
+          'reminderAdvanceMinutes', 'reminderSoundEnabled', 'reminderVibrationEnabled',
+          'notifAdvanceEnabled', 'notifSessionStartEnabled', 'notifMissedEnabled',
+          'notifRevisionEnabled', 'notifTestEnabled', 'notifDailySummaryEnabled',
+          'notifWeeklyPlanEnabled', 'notifWeeklyReportEnabled', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /syllabus_subjects/{subjectId} {
+        allow get: if isOwner(userId) && isValidId(subjectId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(subjectId) &&
+          incoming().keys().hasAll(['userId', 'name', 'examCategory', 'estimatedHours', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'examCategory', 'estimatedHours', 'weightageNote', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          isValidSyllabusSubject(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(subjectId) &&
+          isValidSyllabusSubject(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'examCategory', 'estimatedHours', 'weightageNote', 'orderIndex', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(subjectId);
+      }
+
+      match /syllabus_chapters/{chapterId} {
+        allow get: if isOwner(userId) && isValidId(chapterId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(chapterId) &&
+          incoming().keys().hasAll(['userId', 'subjectId', 'subjectName', 'name', 'difficulty', 'estimatedHours', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'subjectId', 'subjectName', 'name', 'difficulty', 'estimatedHours', 'weightageNote', 'dependencies', 'lectureUrl', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          isValidSyllabusChapter(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(chapterId) &&
+          isValidSyllabusChapter(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'subjectName', 'name', 'difficulty', 'estimatedHours', 'weightageNote', 'dependencies', 'lectureUrl', 'orderIndex', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(chapterId);
+      }
+
+      match /syllabus_topics/{topicId} {
+        allow get: if isOwner(userId) && isValidId(topicId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(topicId) &&
+          incoming().keys().hasAll(['userId', 'subjectId', 'subjectName', 'chapterId', 'chapterName', 'name', 'status', 'estimatedMinutes', 'orderIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'subjectId', 'subjectName', 'chapterId', 'chapterName', 'name', 'subtopics',
+            'status', 'estimatedMinutes', 'lectureRequired', 'lectureCompleted', 'lectureUrl',
+            'readingRequired', 'readingCompleted', 'notesCompleted', 'targetQuestions',
+            'attemptedQuestions', 'correctQuestions', 'incorrectQuestions', 'unattemptedQuestions',
+            'pyqsTarget', 'pyqsCompleted', 'basicAttempted', 'basicCorrect', 'moderateAttempted',
+            'moderateCorrect', 'advancedAttempted', 'advancedCorrect', 'revisionStage',
+            'nextRevisionDateKey', 'confidenceScore', 'orderIndex', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidSyllabusTopic(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(topicId) &&
+          isValidSyllabusTopic(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'subjectId', 'subjectName', 'chapterId', 'chapterName', 'name', 'subtopics',
+            'status', 'estimatedMinutes', 'lectureRequired', 'lectureCompleted', 'lectureUrl',
+            'readingRequired', 'readingCompleted', 'notesCompleted', 'targetQuestions',
+            'attemptedQuestions', 'correctQuestions', 'incorrectQuestions', 'unattemptedQuestions',
+            'pyqsTarget', 'pyqsCompleted', 'basicAttempted', 'basicCorrect', 'moderateAttempted',
+            'moderateCorrect', 'advancedAttempted', 'advancedCorrect', 'revisionStage',
+            'nextRevisionDateKey', 'confidenceScore', 'orderIndex', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(topicId);
+      }
+
+      match /roadmap_phases/{phaseId} {
+        allow get: if isOwner(userId) && isValidId(phaseId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(phaseId) &&
+          incoming().keys().hasAll(['userId', 'phaseNumber', 'title', 'estimatedHours', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'phaseNumber', 'title', 'description', 'startDateKey', 'endDateKey', 'estimatedHours', 'focusSubjects', 'keyMilestones', 'strategySummary', 'createdAt', 'updatedAt']) &&
+          isValidRoadmapPhase(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(phaseId) &&
+          isValidRoadmapPhase(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['phaseNumber', 'title', 'description', 'startDateKey', 'endDateKey', 'estimatedHours', 'focusSubjects', 'keyMilestones', 'strategySummary', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(phaseId);
+      }
+
+      match /timetable_tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+          incoming().keys().hasAll(['userId', 'weekStartKey', 'dateKey', 'startTime', 'endTime', 'subjectName', 'topicName', 'activityType', 'estimatedMinutes', 'priority', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'weekStartKey', 'dateKey', 'startTime', 'endTime', 'subjectId', 'subjectName',
+            'chapterId', 'chapterName', 'topicId', 'topicName', 'activityType', 'estimatedMinutes',
+            'actualMinutes', 'priority', 'status', 'details', 'targetQuestionCount', 'lectureLink',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidTimetableTask(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+          isValidTimetableTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'weekStartKey', 'dateKey', 'startTime', 'endTime', 'subjectId', 'subjectName',
+            'chapterId', 'chapterName', 'topicId', 'topicName', 'activityType', 'estimatedMinutes',
+            'actualMinutes', 'priority', 'status', 'details', 'targetQuestionCount', 'lectureLink',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /study_sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(sessionId) &&
+          incoming().keys().hasAll(['userId', 'mode', 'dateKey', 'weekStartKey', 'startedAtEpochMs', 'endedAtEpochMs', 'durationSeconds', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'mode', 'dateKey', 'weekStartKey', 'subjectId', 'subjectName',
+            'chapterId', 'chapterName', 'topicId', 'topicName', 'linkedTaskId',
+            'startedAtEpochMs', 'endedAtEpochMs', 'durationSeconds', 'lapSeconds', 'notes',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidStudySession(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(sessionId) &&
+          isValidStudySession(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'subjectName', 'chapterId', 'chapterName', 'topicId', 'topicName', 'linkedTaskId', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /tests/{testId} {
+        allow get: if isOwner(userId) && isValidId(testId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(testId) &&
+          incoming().keys().hasAll(['userId', 'title', 'testType', 'examCategory', 'subjectName', 'totalQuestions', 'maxMarks', 'durationMinutes', 'scheduledDateKey', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'testType', 'examCategory', 'subjectName', 'chaptersIncluded',
+            'totalQuestions', 'maxMarks', 'durationMinutes', 'positiveMarks', 'negativeMarks',
+            'scheduledDateKey', 'status', 'marksObtained', 'correctCount', 'incorrectCount',
+            'unattemptedCount', 'accuracyPercent', 'weakTopics', 'recommendedRevision',
+            'pyqReferenceNote', 'questions', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidAcademicTest(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(testId) &&
+          isValidAcademicTest(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (existing().status != 'COMPLETED' || incoming().diff(existing()).affectedKeys().hasOnly(['recommendedRevision', 'updatedAt'])) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'testType', 'subjectName', 'chaptersIncluded', 'totalQuestions', 'maxMarks',
+            'durationMinutes', 'positiveMarks', 'negativeMarks', 'scheduledDateKey', 'status',
+            'marksObtained', 'correctCount', 'incorrectCount', 'unattemptedCount', 'accuracyPercent',
+            'weakTopics', 'recommendedRevision', 'pyqReferenceNote', 'questions', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(testId);
+      }
+
+      match /weekly_plans/{weekId} {
+        allow get: if isOwner(userId) && isValidId(weekId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(weekId) &&
+          incoming().keys().hasAll(['userId', 'weekStartKey', 'plannedTotalHours', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'weekStartKey', 'plannedTotalHours', 'dailyPlannedHours', 'overflowExplanation',
+            'plannedChaptersCount', 'plannedTopicsCount', 'plannedLecturesCount', 'plannedReadingsCount',
+            'plannedQuestionsCount', 'plannedPyqsCount', 'plannedRevisionsCount', 'plannedTestsCount',
+            'actualHours', 'actualChaptersCount', 'actualTopicsCount', 'actualLecturesCount',
+            'actualReadingsCount', 'actualQuestionsCount', 'actualPyqsCount', 'actualRevisionsCount',
+            'actualTestsCount', 'aiReportGenerated', 'aiWentWell', 'aiIncomplete', 'aiAttentionSubjects',
+            'aiWeakChapters', 'aiLectureBalance', 'aiPracticeSufficiency', 'aiNextWeekAdjustments',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidWeeklyPlan(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(weekId) &&
+          isValidWeeklyPlan(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'plannedTotalHours', 'dailyPlannedHours', 'overflowExplanation',
+            'plannedChaptersCount', 'plannedTopicsCount', 'plannedLecturesCount', 'plannedReadingsCount',
+            'plannedQuestionsCount', 'plannedPyqsCount', 'plannedRevisionsCount', 'plannedTestsCount',
+            'actualHours', 'actualChaptersCount', 'actualTopicsCount', 'actualLecturesCount',
+            'actualReadingsCount', 'actualQuestionsCount', 'actualPyqsCount', 'actualRevisionsCount',
+            'actualTestsCount', 'aiReportGenerated', 'aiWentWell', 'aiIncomplete', 'aiAttentionSubjects',
+            'aiWeakChapters', 'aiLectureBalance', 'aiPracticeSufficiency', 'aiNextWeekAdjustments',
+            'updatedAt'
+          ]);
+        allow delete: if false; // Permanent historical weekly records
+      }
+
+      match /sleep_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+          incoming().keys().hasAll(['userId', 'dateKey', 'bedtime', 'wakeTime', 'durationMinutes', 'qualityRating', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'dateKey', 'bedtime', 'wakeTime', 'durationMinutes', 'napMinutes', 'qualityRating', 'wakingMood', 'dreamOrRestNotes', 'createdAt', 'updatedAt']) &&
+          isValidSleepLog(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(logId) &&
+          isValidSleepLog(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['bedtime', 'wakeTime', 'durationMinutes', 'napMinutes', 'qualityRating', 'wakingMood', 'dreamOrRestNotes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+    }
+  }
+}
